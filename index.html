@@ -2435,9 +2435,13 @@
         }
 
         await dbSaveMeta('lastPageId', page.id);
-        const blob = await dbGetBlob(page.id);
-        if (blob) {
-          state.currentImageUrl = URL.createObjectURL(blob);
+        if (page.imageUrl) {
+          state.currentImageUrl = page.imageUrl;
+        } else {
+          const blob = await dbGetBlob(page.id);
+          if (blob) {
+            state.currentImageUrl = URL.createObjectURL(blob);
+          }
         }
         renderSidebar();
         renderStage();
@@ -5574,10 +5578,42 @@
       // ============================================================
       // 14. Bootstrap
       // ============================================================
-      async function bootstrap() {
+async function bootstrap() {
         try {
           await openDB();
           state.pages = await dbGetAllPages();
+
+          // Nếu máy mới mở (IndexedDB trống), tự động tải từ data.json
+          if (state.pages.length === 0) {
+            showToast('Đang tải dữ liệu 1.100 hình từ máy chủ...', 'info');
+            try {
+              const res = await fetch('./data.json');
+              if (res.ok) {
+                const data = await res.json();
+                if (data && Array.isArray(data.pages) && data.pages.length > 0) {
+                  state.pages = data.pages.map((raw, i) => {
+                    const fileName = raw.name || `hinh_${String(i + 1).padStart(3, '0')}.jpg`;
+                    const imgPath = raw.imageUrl || (raw.imageDataUrl && !raw.imageDataUrl.startsWith('data:') ? raw.imageDataUrl : `./images/${fileName}`);
+                    return {
+                      id: raw.id || uid(),
+                      name: fileName,
+                      order: raw.order ?? (i + 1),
+                      width: raw.width || 1000,
+                      height: raw.height || 1000,
+                      thumbDataUrl: raw.thumbDataUrl || imgPath,
+                      imageUrl: imgPath,
+                      masks: Array.isArray(raw.masks) ? raw.masks : [],
+                      createdAt: raw.createdAt || Date.now(),
+                    };
+                  });
+                  showToast(`Đã tải sẵn ${state.pages.length} hình giải phẫu!`, 'success');
+                }
+              }
+            } catch (fetchErr) {
+              console.warn('Không tải được ./data.json:', fetchErr);
+            }
+          }
+
           const lastPageId = await dbGetMeta('lastPageId');
           const initialPage = state.pages.find((p) => p.id === lastPageId) || state.pages[0] || null;
           if (initialPage) {
@@ -5586,8 +5622,8 @@
             renderAll();
           }
         } catch (err) {
-          console.error('Lỗi khởi tạo IndexedDB:', err);
-          showToast('Không thể mở bộ nhớ IndexedDB trên trình duyệt', 'error');
+          console.error('Lỗi khởi tạo:', err);
+          showToast('Lỗi khởi tạo ứng dụng', 'error');
         }
       }
 
