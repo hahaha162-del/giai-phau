@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>Che Chú Thích — Ôn Thi Chủ Động</title>
   <style>
     :root {
@@ -1409,6 +1409,50 @@
     @keyframes streakFlash { 0%,100% { opacity:0; } 20% { opacity:1; } }
     @keyframes streakFade { 0%,100% { opacity:0; } 15%,75% { opacity:1; } }
     @media (prefers-reduced-motion: reduce) { .streak-text { animation:streakFade 1.3s forwards; } .streak-flash { display:none; } }
+    /* Bố cục điện thoại */
+    .drawer-backdrop { display:none; }
+    @media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
+      .app-shell { height:var(--app-h, 100dvh); width:100%; }
+      .topbar { height:calc(52px + env(safe-area-inset-top)); min-height:0; padding:env(safe-area-inset-top) 8px 0; gap:6px; }
+      .brand-logo, .brand-title, .brand-sub, .m-hide { display:none; }
+      .mode-btn { padding:8px 10px; white-space:nowrap; }
+      .topbar-actions { gap:4px; }
+      .topbar .btn { min-width:36px; min-height:36px; padding:0 8px; justify-content:center; }
+      .workspace { flex-direction:column; min-height:0; }
+      .center-stage { flex:1; min-height:0; min-width:0; width:100%; }
+      .sidebar-left { position:fixed; left:0; top:calc(52px + env(safe-area-inset-top)); bottom:0; z-index:50; }
+      .sidebar-left:not(.collapsed) { width:min(84vw, 320px); min-width:0; }
+      .sidebar-left:not(.collapsed) + .drawer-backdrop { display:block; position:fixed; inset:calc(52px + env(safe-area-inset-top)) 0 0 0; z-index:49; background:rgba(0,0,0,.6); }
+      .sidebar-right { position:static; width:100%; min-width:0; flex:0 0 30%; border-left:none; border-top:1px solid var(--border); }
+      .sidebar-right .panel-header { padding:6px 10px; }
+      .sidebar-right .panel-header > span { display:none; }
+      .stage-toolbar { flex-wrap:nowrap; justify-content:flex-start; overflow-x:auto; scrollbar-width:none; padding:4px 8px; gap:8px; }
+      .stage-toolbar > *, .stage-toolbar .toolbar-group > * { flex:0 0 auto; white-space:nowrap; }
+      .stage-toolbar .toolbar-group { flex-wrap:nowrap; }
+      #studyToolbar { order:-1; }
+      #studyToolbar .hud-pills { order:-1; }
+      .canvas-viewport { padding:6px; align-items:safe center; justify-content:safe center; }
+      .center-stage:has(#studyToolbar:not(.hidden)) .mask-layer { touch-action:manipulation; }
+      .study-dock { padding:6px 8px calc(6px + env(safe-area-inset-bottom)); gap:6px; max-height:45%; overflow-y:auto; flex-shrink:0; }
+      .study-dock .btn { min-height:36px; }
+      .study-dock .kbd, .shortcut-bar { display:none; }
+      .study-type-input { font-size:17px; padding:8px 10px; }
+      .study-type-input::placeholder { font-size:13px; }
+      input, select, textarea { font-size:16px !important; }
+      .toast { bottom:auto; top:calc(100px + env(safe-area-inset-top)); left:12px; right:12px; }
+      .quick-popover { left:8px !important; right:8px; top:calc(60px + env(safe-area-inset-top)) !important; width:auto; }
+      .modal-card { max-height:calc(var(--app-h, 100dvh) - 16px); }
+      .modal-backdrop { padding:8px; }
+    }
+    @media (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
+      .workspace { flex-direction:row; }
+      .sidebar-right { flex:0 0 220px; border-top:none; border-left:1px solid var(--border); }
+      .center-stage { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto minmax(0,1fr); }
+      .stage-toolbar { grid-row:1; grid-column:1 / -1; min-width:0; }
+      #studyProgressBarWrap { grid-row:2; grid-column:1 / -1; }
+      .canvas-viewport { grid-row:3; grid-column:1; min-height:0; }
+      .study-dock { grid-row:3; grid-column:2; width:330px; max-height:none; min-height:0; border-top:none; border-left:1px solid var(--border); }
+    }
   </style>
 </head>
 <body>
@@ -1423,14 +1467,14 @@
       </div>
 
       <div class="mode-switch" role="tablist">
-        <button class="mode-btn active" id="modeComposeBtn" data-mode="compose">✏️ Chế độ Soạn</button>
-        <button class="mode-btn" id="modeStudyBtn" data-mode="study">🎯 Chế độ Học</button>
+        <button class="mode-btn active" id="modeComposeBtn" data-mode="compose">✏️ <span class="m-hide">Chế độ </span>Soạn</button>
+        <button class="mode-btn" id="modeStudyBtn" data-mode="study">🎯 <span class="m-hide">Chế độ </span>Học</button>
       </div>
 
       <div class="topbar-actions">
-        <button class="btn btn-sm" id="fullscreenBtn" title="Bật/tắt chế độ toàn màn hình (Ctrl+Shift+F)">⛶ Toàn màn hình</button>
-        <button class="btn btn-sm" id="exportBtn" title="Xuất bộ đề ra file JSON">📤 Xuất</button>
-        <button class="btn btn-sm" id="importBtn" title="Nhập bộ đề từ file JSON">📥 Nhập</button>
+        <button class="btn btn-sm" id="fullscreenBtn" title="Bật/tắt chế độ toàn màn hình (Ctrl+Shift+F)">⛶<span class="m-hide"> Toàn màn hình</span></button>
+        <button class="btn btn-sm" id="exportBtn" title="Xuất bộ đề ra file JSON">📤<span class="m-hide"> Xuất</span></button>
+        <button class="btn btn-sm" id="importBtn" title="Nhập bộ đề từ file JSON">📥<span class="m-hide"> Nhập</span></button>
         <button class="btn btn-sm btn-danger" id="clearAllBtn" title="Xóa toàn bộ dữ liệu trên máy">🗑️</button>
       </div>
     </header>
@@ -1458,6 +1502,7 @@
         </div>
         <div class="image-list" id="imageList"></div>
       </aside>
+      <div class="drawer-backdrop" id="drawerBackdrop"></div>
 
       <!-- Center Stage -->
       <main class="center-stage">
@@ -2423,10 +2468,10 @@
         state.selectedMaskId = null;
         if (!keepZoom) state.zoomMode = 'fit';
 
-        if (state.currentImageUrl) {
+        if (state.currentImageUrl && state.currentImageUrl.startsWith('blob:')) {
           URL.revokeObjectURL(state.currentImageUrl);
-          state.currentImageUrl = null;
         }
+        state.currentImageUrl = null;
 
         const page = getCurrentPage();
         if (!page) {
@@ -5231,7 +5276,7 @@
       function applyFullscreenUI(active) {
         document.body.classList.toggle('is-fullscreen', active);
         els.fullscreenBtn.classList.toggle('is-active', active);
-        els.fullscreenBtn.textContent = active ? '🗗 Thoát toàn màn hình' : '⛶ Toàn màn hình';
+        els.fullscreenBtn.innerHTML = active ? '🗗<span class="m-hide"> Thoát toàn màn hình</span>' : '⛶<span class="m-hide"> Toàn màn hình</span>';
 
         if (active) {
           state.sidebarCollapsedBeforeFs = els.sidebarLeft.classList.contains('collapsed');
@@ -5286,6 +5331,30 @@
         els.sidebarLeft.classList.toggle('collapsed');
         setTimeout(fitStage, 210);
       });
+
+      // Điện thoại: danh sách hình là ngăn kéo, đóng sẵn
+      const phoneQuery = matchMedia('(max-width: 720px), (max-height: 500px) and (pointer: coarse)');
+      const closeDrawer = () => {
+        if (!phoneQuery.matches) return;
+        els.sidebarLeft.classList.add('collapsed');
+        setTimeout(fitStage, 210);
+      };
+      closeDrawer();
+      document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
+      document.getElementById('imageList').addEventListener('click', (e) => {
+        if (!e.target.closest('button')) closeDrawer();
+      });
+
+      // Co giao diện theo vùng còn trống khi bàn phím ảo bật lên
+      if (window.visualViewport) {
+        const syncHeight = () => {
+          if (visualViewport.scale > 1.01) return;
+          document.documentElement.style.setProperty('--app-h', `${visualViewport.height}px`);
+          if (phoneQuery.matches) window.scrollTo(0, 0);
+        };
+        visualViewport.addEventListener('resize', syncHeight);
+        syncHeight();
+      }
 
       els.modeComposeBtn.addEventListener('click', () => switchMode('compose'));
       els.modeStudyBtn.addEventListener('click', () => switchMode('study'));
@@ -5578,14 +5647,13 @@
       // ============================================================
       // 14. Bootstrap
       // ============================================================
-async function bootstrap() {
+      async function bootstrap() {
         try {
           await openDB();
           state.pages = await dbGetAllPages();
 
-          // Nếu máy mới mở (IndexedDB trống), tự động tải từ data.json
           if (state.pages.length === 0) {
-            showToast('Đang tải dữ liệu 1.100 hình từ máy chủ...', 'info');
+            showToast('Đang tải dữ liệu hình từ máy chủ...', 'info');
             try {
               const res = await fetch('./data.json');
               if (res.ok) {
