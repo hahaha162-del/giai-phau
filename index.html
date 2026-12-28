@@ -1546,6 +1546,7 @@
             </div>
             <button class="btn btn-sm is-active" id="accentModeBtn" title="Bật/tắt yêu cầu gõ đúng dấu tiếng Việt">🔤 Đủ dấu: Bật</button>
             <button class="btn btn-sm is-active" id="imeModeBtn" title="Chuyển bộ gõ tiếng Việt tích hợp (Telex / VNI / Hệ thống Unikey)">⌨️ Bộ gõ: Telex</button>
+            <button class="btn btn-sm is-active" id="autoZoomBtn" title="Tự động phóng to 350% vào ô đang học">🔍 Tự phóng: Bật</button>
             <button class="btn btn-sm" id="shuffleBtn" title="Xáo trộn thứ tự các ô">🔀 Xáo trộn</button>
             <button class="btn btn-sm" id="restartStudyBtn" title="Học lại từ đầu">🔄 Làm lại</button>
             <button class="btn btn-sm btn-warning hidden" id="reviewFlaggedBtn" title="Ôn lại các ô đã sai, gợi ý hoặc bỏ qua">🔁 Ôn ô sai (0)</button>
@@ -2280,6 +2281,7 @@
         studyScope: 'single', // 'single' | 'all'
         requireAccents: localStorage.getItem('cheChuThich_requireAccents') !== 'false',
         imeMode: localStorage.getItem('cheChuThich_imeMode') || 'telex', // 'telex' | 'vni' | 'system'
+        autoZoom: localStorage.getItem('cheChuThich_autoZoom') !== 'false',
         ignoreNextCompositionEnd: false,
         isShuffled: false,
         isReviewMode: false,
@@ -2343,6 +2345,7 @@
         hudErrors: document.getElementById('hudErrors'),
         accentModeBtn: document.getElementById('accentModeBtn'),
         imeModeBtn: document.getElementById('imeModeBtn'),
+        autoZoomBtn: document.getElementById('autoZoomBtn'),
         shuffleBtn: document.getElementById('shuffleBtn'),
         restartStudyBtn: document.getElementById('restartStudyBtn'),
         reviewFlaggedBtn: document.getElementById('reviewFlaggedBtn'),
@@ -3470,6 +3473,33 @@
         }
       }
 
+      function zoomToMask(maskId, { instant = false } = {}) {
+        const found = findMaskById(maskId);
+        if (!found) return;
+        const { mask } = found;
+        state.zoomMode = 3.5;
+        fitStage();
+
+        const vp = els.canvasViewport;
+        const stageW = els.imageStage.offsetWidth || 1;
+        const stageH = els.imageStage.offsetHeight || 1;
+        const centerX = ((mask.xPct + mask.wPct / 2) / 100) * stageW;
+        const centerY = ((mask.yPct + mask.hPct / 2) / 100) * stageH;
+        const wrapLeft = els.imageStage.offsetLeft + (els.imageStageWrap.offsetLeft || 0);
+        const wrapTop = els.imageStage.offsetTop + (els.imageStageWrap.offsetTop || 0);
+
+        const targetLeft = Math.max(0, wrapLeft + centerX - vp.clientWidth / 2);
+        const targetTop = Math.max(0, wrapTop + centerY - vp.clientHeight / 2);
+
+        requestAnimationFrame(() => {
+          vp.scrollTo({
+            left: targetLeft,
+            top: targetTop,
+            behavior: instant ? 'auto' : 'smooth',
+          });
+        });
+      }
+
       async function focusStudyMask(maskId, { fromInit = false } = {}) {
         clearTimeout(state.autoAdvanceTimer);
         state.isTransitioning = false;
@@ -3486,15 +3516,18 @@
         state.activeStudyMaskId = maskId;
 
         if (found.page.id !== state.currentPageId) {
-          await selectPage(found.page.id, { keepZoom: true });
+          await selectPage(found.page.id, { keepZoom: state.autoZoom });
         } else {
           renderMasks();
         }
 
-        // Smooth scroll mask into view if zoomed
-        const boxEl = els.maskLayer.querySelector(`[data-mask-id="${maskId}"]`);
-        if (boxEl) {
-          boxEl.scrollIntoView({ behavior: fromInit ? 'auto' : 'smooth', block: 'nearest', inline: 'nearest' });
+        if (state.autoZoom) {
+          zoomToMask(maskId, { instant: fromInit });
+        } else {
+          const boxEl = els.maskLayer.querySelector(`[data-mask-id="${maskId}"]`);
+          if (boxEl) {
+            boxEl.scrollIntoView({ behavior: fromInit ? 'auto' : 'smooth', block: 'nearest', inline: 'nearest' });
+          }
         }
 
         renderStudyDock();
@@ -3552,6 +3585,8 @@
         els.imeModeBtn.classList.toggle('hidden', !state.requireAccents);
         els.imeModeBtn.classList.toggle('is-active', state.imeMode !== 'system');
         els.imeModeBtn.textContent = `⌨️ Bộ gõ: ${imeLabel}`;
+        els.autoZoomBtn.classList.toggle('is-active', state.autoZoom);
+        els.autoZoomBtn.textContent = state.autoZoom ? '🔍 Tự phóng: Bật' : '🔍 Tự phóng: Tắt';
         els.shortcutTypeHint.textContent = state.requireAccents
           ? (state.imeMode === 'system'
               ? 'Gõ có dấu đầy đủ (dùng bộ gõ hệ thống / Unikey)'
@@ -4252,6 +4287,10 @@
           setStreak(0);
           clearTimeout(state.autoAdvanceTimer);
           state.isTransitioning = false;
+          if (state.autoZoom) {
+            state.zoomMode = 'fit';
+            fitStage();
+          }
           renderMasks();
         }
       }
@@ -5574,6 +5613,21 @@
         renderStudyDock();
         const names = { telex: 'Telex tích hợp', vni: 'VNI tích hợp', system: 'Hệ thống (Unikey)' };
         showToast(`Đã chuyển bộ gõ: ${names[state.imeMode]}`, 'info');
+      });
+
+      els.autoZoomBtn.addEventListener('click', () => {
+        els.autoZoomBtn.blur();
+        state.autoZoom = !state.autoZoom;
+        localStorage.setItem('cheChuThich_autoZoom', String(state.autoZoom));
+        updateStudyHud();
+        if (state.autoZoom && state.activeStudyMaskId) {
+          zoomToMask(state.activeStudyMaskId);
+          showToast('Đã bật tự phóng to 350%', 'info');
+        } else {
+          state.zoomMode = 'fit';
+          fitStage();
+          showToast('Đã tắt tự phóng to (về vừa màn hình)', 'info');
+        }
       });
 
       els.shuffleBtn.addEventListener('click', () => {
